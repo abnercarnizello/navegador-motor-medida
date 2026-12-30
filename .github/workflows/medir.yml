@@ -1,0 +1,50 @@
+name: Medir motor
+on: { push: {} }
+permissions: { contents: read }
+jobs:
+  medir:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { motor: [fabrica, novo] }
+    env: { GITHUB_TOKEN: "${{ github.token }}", PYTHONUTF8: 1 }
+    defaults: { run: { shell: pwsh, working-directory: nav } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: medida, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: abnercarnizello/navegador-win7, ref: motor-linux, path: nav, persist-credentials: false }
+      - name: Prepara
+        id: p
+        run: |
+          $partes = Get-ChildItem ../medida/motor -Filter 'parte-*' -ErrorAction SilentlyContinue | Sort-Object Name
+          if ('${{ matrix.motor }}' -eq 'novo' -and -not $partes) { 'pasta=' >> $env:GITHUB_OUTPUT; return }
+          . ferramentas/motores.ps1
+          $base = "$env:RUNNER_TEMP/base"; $null = New-Item -ItemType Directory $base
+          $f = Get-Motores @('supermium64') $base
+          $pasta = $f.Pasta.TrimEnd('\')
+          if ('${{ matrix.motor }}' -eq 'novo') {
+            $zip = "$env:RUNNER_TEMP/motor-win64.zip"
+            $s = [IO.File]::Create($zip)
+            foreach ($p in $partes) { $b = [IO.File]::ReadAllBytes($p.FullName); $s.Write($b, 0, $b.Length) }
+            $s.Close()
+            if ((Get-FileHash $zip).Hash -ne ((Get-Content ../medida/motor/motor-win64.zip.sha256) -split ' ')[0]) { throw 'SHA-256 não confere' }
+            Expand-Archive $zip "$env:RUNNER_TEMP/motor"
+            $fabrica = $pasta; $pasta = "$env:RUNNER_TEMP\motor\motor64"
+            $d3d = Get-ChildItem $fabrica -Recurse -Filter d3dcompiler_47.dll | Select-Object -First 1
+            Copy-Item $d3d.FullName $pasta
+          }
+          "pasta=$pasta" >> $env:GITHUB_OUTPUT
+          Get-ChildItem $pasta -File | Sort-Object Length -Descending | Select-Object -First 12 Name, Length | Out-String
+      - name: Funções do Windows que o motor pede
+        if: ${{ steps.p.outputs.pasta && matrix.motor == 'novo' }}
+        run: |
+          $d = '${{ steps.p.outputs.pasta }}'
+          python chromium/confere_importacoes.py ferramentas $d/chrome.exe $d/chrome_elf.dll $d/chrome.dll
+      - name: Abre, mede e roda o ponta a ponta
+        if: ${{ !cancelled() && steps.p.outputs.pasta }}
+        run: ./chromium/fumaca_motor.ps1 '${{ steps.p.outputs.pasta }}' -Saida fumaca
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.p.outputs.pasta }}
+        with: { name: "medida-${{ matrix.motor }}", path: nav/fumaca, retention-days: 14 }
