@@ -17,11 +17,11 @@ jobs:
         with: { repository: abnercarnizello/navegador-win7, ref: motor-linux, path: nav, persist-credentials: false }
       - name: Compila motor em Rust (Windows 7 x64)
         if: ${{ matrix.motor == 'novo' }}
+        working-directory: medida
         run: |
           rustup toolchain install nightly --profile minimal --component rust-src
-          cargo +nightly test --manifest-path ../medida/Cargo.toml --workspace
-          $env:RUSTFLAGS = "-C target-feature=+crt-static"
-          cargo +nightly build --release --manifest-path ../medida/Cargo.toml --workspace --target x86_64-win7-windows-msvc -Zbuild-std=std,panic_abort
+          cargo +nightly test --workspace
+          cargo +nightly build --release --workspace --target x86_64-win7-windows-msvc '-Zbuild-std=std,panic_abort'
       - name: Prepara
         id: p
         run: |
@@ -42,7 +42,7 @@ jobs:
         if: ${{ steps.p.outputs.pasta && matrix.motor == 'novo' }}
         run: |
           $d = '${{ steps.p.outputs.pasta }}'
-          $saida = python chromium/confere_importacoes.py ferramentas $d/chrome.exe $d/chrome_elf.dll $d/chrome.dll
+          $saida = python chromium/confere_importacoes.py ferramentas "$d/chrome.exe" "$d/chrome_elf.dll" "$d/chrome.dll"
           $saida | Out-Host
           $reais = @($saida | Where-Object { $_ -match '^\s*ERRO\s+' -and $_ -notmatch '^\s*ERRO\s+ws2_32\.dll!' })
           if ($reais.Count -gt 0) {

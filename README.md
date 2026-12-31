@@ -38,8 +38,7 @@ RUSTFLAGS="-C target-feature=+crt-static" \
   cargo +nightly build --release --workspace --target x86_64-win7-windows-gnu -Zbuild-std=std,panic_abort
 
 # Compilar para Windows 7 x64 (Windows com MSVC, como no medir.yml)
-$env:RUSTFLAGS = "-C target-feature=+crt-static"
-cargo +nightly build --release --workspace --target x86_64-win7-windows-msvc -Zbuild-std=std,panic_abort
+cargo +nightly build --release --workspace --target x86_64-win7-windows-msvc '-Zbuild-std=std,panic_abort'
 ```
 
 O workflow [`.github/workflows/medir.yml`](.github/workflows/medir.yml) compila este motor em `windows-2022`, valida as importações PE64 via `confere_importacoes.py` e executa `fumaca_motor.ps1` lado a lado contra o Supermium de fábrica.

@@ -4,6 +4,7 @@ fn main() {
     if os == "windows" {
         if env == "msvc" {
             println!("cargo:rustc-link-arg-bins=/SUBSYSTEM:WINDOWS,6.01");
+            println!("cargo:rustc-link-arg-bins=/ENTRY:mainCRTStartup");
             println!("cargo:rustc-link-arg-bins=/DYNAMICBASE");
             println!("cargo:rustc-link-arg-bins=/NXCOMPAT");
         } else if env == "gnu" {

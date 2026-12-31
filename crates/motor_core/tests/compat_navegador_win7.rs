@@ -11,17 +11,23 @@ use url::Url;
 
 fn caminho_ou_fallback(caminho: &str, embutido: &str) -> String {
     let p = Path::new(caminho);
-    if p.exists() {
-        Url::from_file_path(p).unwrap().to_string()
-    } else {
-        let tmp = std::env::temp_dir().join(format!(
-            "motor_rust_test_{}_{}",
-            std::process::id(),
-            p.file_name().unwrap().to_string_lossy()
-        ));
-        std::fs::write(&tmp, embutido).unwrap();
-        Url::from_file_path(&tmp).unwrap().to_string()
+    let rel_nav = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../nav")
+        .join(caminho.trim_start_matches("/tmp/nav-win7-ref/"));
+    for cand in [rel_nav.as_path(), p] {
+        if let Ok(abs) = std::fs::canonicalize(cand) {
+            if let Ok(u) = Url::from_file_path(&abs) {
+                return u.to_string();
+            }
+        }
     }
+    let tmp = std::env::temp_dir().join(format!(
+        "motor_rust_test_{}_{}",
+        std::process::id(),
+        p.file_name().unwrap().to_string_lossy()
+    ));
+    std::fs::write(&tmp, embutido).unwrap();
+    Url::from_file_path(&tmp).unwrap().to_string()
 }
 
 #[test]
