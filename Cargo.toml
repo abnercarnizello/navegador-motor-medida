@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/motor_core",
+    "crates/chrome_elf",
+    "crates/chrome_dll",
+    "crates/chrome_exe",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/abnercarnizello/navegador-motor-medida"
+
+[workspace.dependencies]
+html5ever = "0.29.1"
+markup5ever = "0.14"
+taffy = { version = "0.17", default-features = false, features = ["std", "taffy_tree", "block_layout", "flexbox", "grid", "content_size", "calc"] }
+boa_engine = { version = "=0.20.0", default-features = false, features = ["annex-b"] }
+ureq = { version = "=2.12.1", default-features = false, features = ["tls", "gzip", "charset"] }
+url = "2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+encoding_rs = "0.8"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "ico"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

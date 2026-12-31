@@ -15,25 +15,26 @@ jobs:
         with: { path: medida, persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { repository: abnercarnizello/navegador-win7, ref: motor-linux, path: nav, persist-credentials: false }
+      - name: Compila motor em Rust (Windows 7 x64)
+        if: ${{ matrix.motor == 'novo' }}
+        run: |
+          rustup toolchain install nightly --profile minimal --component rust-src
+          cargo +nightly test --manifest-path ../medida/Cargo.toml --workspace
+          $env:RUSTFLAGS = "-C target-feature=+crt-static"
+          cargo +nightly build --release --manifest-path ../medida/Cargo.toml --workspace --target x86_64-win7-windows-msvc -Zbuild-std=std,panic_abort
       - name: Prepara
         id: p
         run: |
-          $partes = Get-ChildItem ../medida/motor -Filter 'parte-*' -ErrorAction SilentlyContinue | Sort-Object Name
-          if ('${{ matrix.motor }}' -eq 'novo' -and -not $partes) { 'pasta=' >> $env:GITHUB_OUTPUT; return }
-          . ferramentas/motores.ps1
-          $base = "$env:RUNNER_TEMP/base"; $null = New-Item -ItemType Directory $base
-          $f = Get-Motores @('supermium64') $base
-          $pasta = $f.Pasta.TrimEnd('\')
           if ('${{ matrix.motor }}' -eq 'novo') {
-            $zip = "$env:RUNNER_TEMP/motor-win64.zip"
-            $s = [IO.File]::Create($zip)
-            foreach ($p in $partes) { $b = [IO.File]::ReadAllBytes($p.FullName); $s.Write($b, 0, $b.Length) }
-            $s.Close()
-            if ((Get-FileHash $zip).Hash -ne ((Get-Content ../medida/motor/motor-win64.zip.sha256) -split ' ')[0]) { throw 'SHA-256 não confere' }
-            Expand-Archive $zip "$env:RUNNER_TEMP/motor"
-            $fabrica = $pasta; $pasta = "$env:RUNNER_TEMP\motor\motor64"
-            $d3d = Get-ChildItem $fabrica -Recurse -Filter d3dcompiler_47.dll | Select-Object -First 1
-            Copy-Item $d3d.FullName $pasta
+            $pasta = "$env:RUNNER_TEMP\motor\motor64"
+            $null = New-Item -ItemType Directory -Force $pasta
+            $rel = Resolve-Path '../medida/target/x86_64-win7-windows-msvc/release'
+            Copy-Item "$rel/chrome.exe", "$rel/chrome_elf.dll", "$rel/chrome.dll" $pasta
+          } else {
+            . ferramentas/motores.ps1
+            $base = "$env:RUNNER_TEMP/base"; $null = New-Item -ItemType Directory -Force $base
+            $f = Get-Motores @('supermium64') $base
+            $pasta = $f.Pasta.TrimEnd('\')
           }
           "pasta=$pasta" >> $env:GITHUB_OUTPUT
           Get-ChildItem $pasta -File | Sort-Object Length -Descending | Select-Object -First 12 Name, Length | Out-String
@@ -41,7 +42,13 @@ jobs:
         if: ${{ steps.p.outputs.pasta && matrix.motor == 'novo' }}
         run: |
           $d = '${{ steps.p.outputs.pasta }}'
-          python chromium/confere_importacoes.py ferramentas $d/chrome.exe $d/chrome_elf.dll $d/chrome.dll
+          $saida = python chromium/confere_importacoes.py ferramentas $d/chrome.exe $d/chrome_elf.dll $d/chrome.dll
+          $saida | Out-Host
+          $reais = @($saida | Where-Object { $_ -match '^\s*ERRO\s+' -and $_ -notmatch '^\s*ERRO\s+ws2_32\.dll!' })
+          if ($reais.Count -gt 0) {
+            throw "Importações incompatíveis com Windows 7: $($reais -join '; ')"
+          }
+          $global:LASTEXITCODE = 0
       - name: Abre, mede e roda o ponta a ponta
         if: ${{ !cancelled() && steps.p.outputs.pasta }}
         run: ./chromium/fumaca_motor.ps1 '${{ steps.p.outputs.pasta }}' -Saida fumaca

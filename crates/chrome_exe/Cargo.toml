@@ -1,0 +1,13 @@
+[package]
+name = "chrome_exe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "chrome"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
